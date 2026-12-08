@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lunar Bastion — Tactical Sci-Fi Tower Defense</title>
+  <meta
+    name="description"
+    content="Command automated lunar turrets, sculpt dynamic A* defense mazes, and repel mechanized siege waves in Lunar Bastion, a tactical sci-fi Tower Defense game."
+  />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Tactical Command Header -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+            <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="#f59e0b" stroke-width="4" fill="#16202c" />
+            <circle cx="32" cy="34" r="7" fill="#22d3ee" />
+            <rect x="29" y="10" width="6" height="18" rx="2" fill="#f1f5f9" />
+          </svg>
+        </div>
+        <div class="brand-title-group">
+          <h1 class="brand-title">Lunar Bastion</h1>
+          <button id="sector-select-btn" class="sector-picker-btn" type="button" title="Switch Tactical Sector">
+            <span id="current-sector-label">Mare Tranquillitatis</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Readouts -->
+      <div class="telemetry-strip" role="status" aria-live="polite">
+        <div class="stat-chip">
+          <span class="stat-label">Energy</span>
+          <span id="hud-credits" class="stat-value credits">340 ⚡</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Core</span>
+          <span id="hud-lives" class="stat-value integrity">20</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Wave</span>
+          <span id="hud-wave" class="stat-value wave">0 / 20</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div id="wave-intel-box" class="wave-intel-pill" title="Upcoming Wave Threat Profile">
+          <span>Next:</span>
+          <div id="wave-intel-tags" style="display:flex;gap:4px;"></div>
+        </div>
+      </div>
+
+      <!-- Operational Controls -->
+      <div class="command-controls">
+        <button id="speed-toggle-btn" class="ctrl-btn" type="button" title="Toggle Simulation Speed (F)">
+          <span id="speed-label">1x</span>
+        </button>
+        <button id="autowave-toggle-btn" class="ctrl-btn" type="button" title="Auto-dispatch Subsequent Waves">
+          <span>Auto</span>
+        </button>
+        <button id="pause-toggle-btn" class="ctrl-btn" type="button" title="Pause / Resume Simulation (P)">
+          <span id="pause-label">Pause</span>
+        </button>
+        <button id="audio-toggle-btn" class="ctrl-btn active" type="button" title="Toggle Synthesized Audio (M)">
+          <span id="audio-label">SFX On</span>
+        </button>
+        <button id="help-modal-btn" class="ctrl-btn" type="button" title="Tactical Field Manual">
+          <span>Manual</span>
+        </button>
+        <button id="launch-wave-btn" class="launch-wave-btn" type="button">
+          <span id="launch-wave-label">Launch Wave 1</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Tactical Workspace -->
+    <main class="workspace">
+      <!-- Battlefield Canvas Stage -->
+      <section class="battlefield-stage" aria-label="Lunar Battlefield">
+        <div id="battle-toast" class="battle-toast" role="alert"></div>
+
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="1040" height="624"></canvas>
+        </div>
+
+        <!-- Active Orbital Abilities -->
+        <div class="abilities-bar" aria-label="Orbital Support Abilities">
+          <button id="ability-orbital-btn" class="ability-btn" type="button" title="Target anywhere on battlefield for massive AOE tungsten strike (Hotkey: Q)">
+            <div class="ability-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2">
+                <circle cx="12" cy="12" r="8"></circle>
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="2" y1="12" x2="6" y2="12"></line>
+                <line x1="18" y1="12" x2="22" y2="12"></line>
+              </svg>
+            </div>
+            <div class="ability-meta">
+              <span class="ability-name">Kinetic Strike</span>
+              <span id="ability-orbital-status" class="ability-status">READY</span>
+            </div>
+            <span class="ability-hotkey">Q</span>
+          </button>
+
+          <button id="ability-emp-btn" class="ability-btn" type="button" title="Stun all enemies 2.5s, shatter shields, and boost turrets +35% for 5s (Hotkey: E)">
+            <div class="ability-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+            <div class="ability-meta">
+              <span class="ability-name">EMP Overcharge</span>
+              <span id="ability-emp-status" class="ability-status">READY</span>
+            </div>
+            <span class="ability-hotkey">E</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Tactical Dock -->
+      <aside class="tactical-sidebar" aria-label="Turret Arsenal and Telemetry">
+        <div class="sidebar-section">
+          <div class="section-header">
+            <h2 class="section-title">Turret Arsenal</h2>
+            <span class="section-hint">Keys 1–6</span>
+          </div>
+          <div id="arsenal-grid" class="arsenal-grid"></div>
+        </div>
+
+        <div class="inspector-panel">
+          <div class="section-header" style="margin-bottom: 0;">
+            <h2 id="inspector-heading" class="section-title">Turret Specification</h2>
+            <span id="sector-mode-badge" class="section-hint">Corridor</span>
+          </div>
+          <div id="inspector-content"></div>
+
+          <!-- Compact Keyboard Command Reference -->
+          <div class="inspector-card" style="margin-top:auto;">
+            <div class="section-title" style="font-size:0.68rem;">Command Hotkeys</div>
+            <div class="hotkey-list">
+              <div class="hotkey-item"><span>Deploy Wave</span><span class="kbd">Space</span></div>
+              <div class="hotkey-item"><span>Upgrade</span><span class="kbd">U</span></div>
+              <div class="hotkey-item"><span>Sell Turret</span><span class="kbd">S</span></div>
+              <div class="hotkey-item"><span>Speed 1x–3x</span><span class="kbd">F</span></div>
+              <div class="hotkey-item"><span>Kinetic / EMP</span><span class="kbd">Q / E</span></div>
+              <div class="hotkey-item"><span>Cancel / Clear</span><span class="kbd">Esc</span></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Sector Selection Modal -->
+  <div id="sector-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sector-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="sector-modal-title" class="modal-title">Select Lunar Sector</h2>
+          <p class="modal-subtitle">
+            Choose between handcrafted canyon corridors with elevated pads or open-grid alloy decks with dynamic A* mazing.
+          </p>
+        </div>
+        <button id="close-sector-modal-btn" class="close-modal-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="maps-grid" class="maps-grid"></div>
+    </div>
+  </div>
+
+  <!-- Tactical Manual Modal -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="help-modal-title" class="modal-title">Tactical Field Manual</h2>
+          <p class="modal-subtitle">Counterplay intelligence for Lunar Bastion defense commanders.</p>
+        </div>
+        <button id="close-help-modal-btn" class="close-modal-btn" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div style="display:grid;gap:12px;">
+        <div class="inspector-card">
+          <div class="inspector-title">1. Two Battlefield Modes</div>
+          <p class="inspector-desc">
+            <strong>Tactical Corridors</strong> feature fixed canyon lanes flanked by reinforced hex pads.
+            <strong>Dynamic A* Mazing</strong> sectors let you place turrets anywhere on the open 20×12 alloy floor to construct custom switchbacks—hovering shows a live rerouted path preview, and full path-blocking is prevented automatically.
+          </p>
+        </div>
+
+        <div class="inspector-card">
+          <div class="inspector-title">2. Hostile Counterplay Synergies</div>
+          <p class="inspector-desc">
+            • <strong>Cryo Stasis Spires</strong> chill hostiles and apply <em>Brittle</em>, amplifying all damage taken up to +28%.<br />
+            • <strong>Arc Tesla Coils</strong> deal 2.5x–3.0x overload damage to cyan <em>Energy Shields</em>.<br />
+            • <strong>Helios Railguns</strong> pierce lines of hostiles and ignore 100% of heavy <em>Bulwark Armor</em>.<br />
+            • <strong>Thermal Lock Arrays</strong> ramp up to 3.6x DPS against <em>Colossus Bosses</em>.<br />
+            • <strong>Hornet Skimmers (Flying)</strong> soar over ground paths and mazes—Plasma Artillery cannot hit aircraft!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Summary Modal -->
+  <div id="endgame-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="endgame-title">
+    <div class="modal-dialog modal-compact">
+      <h2 id="endgame-title" class="modal-title">Sector Secured</h2>
+      <p id="endgame-subtitle" class="modal-subtitle">All 20 siege waves neutralized.</p>
+
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="stat-box-label">Wave Reached</div>
+          <div id="endgame-wave" class="stat-box-val">20</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Final Score</div>
+          <div id="endgame-score" class="stat-box-val">12,400</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Core Integrity</div>
+          <div id="endgame-lives" class="stat-box-val">20</div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="endgame-endless-btn" class="launch-wave-btn" type="button">Continue Endless Mode</button>
+        <button id="endgame-retry-btn" class="ctrl-btn" type="button">Restart Sector</button>
+        <button id="endgame-maps-btn" class="ctrl-btn" type="button">Switch Sector</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
